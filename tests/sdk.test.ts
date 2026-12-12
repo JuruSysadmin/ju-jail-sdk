@@ -63,10 +63,9 @@ test("creates with an explicit or generated key, queries and never replays a mut
   assert.equal(post.headers.get("CF-Access-Client-Secret"), "client-secret");
   assert.equal(post.url, "https://sandbox-api.example/v1/sandboxes");
   assert.equal(get.url, `https://127.0.0.1:8080${instance}`);
-  assert.match(
-    automatic.headers.get("Idempotency-Key") ?? "",
-    /^[0-9a-f-]{36}$/,
-  );
+  const generatedKey = automatic.headers.get("Idempotency-Key");
+  assert(generatedKey !== null);
+  assert.match(generatedKey, /^[0-9a-f-]{36}$/);
   assert.equal(seen.length, 3);
 });
 

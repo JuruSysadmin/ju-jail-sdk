@@ -128,9 +128,12 @@ async function reserve(
 }
 
 function objectURL(value: string | undefined): URL {
+  if (value === undefined || value.length === 0) {
+    throw protocol("Temporary object URL is missing");
+  }
   let url: URL;
   try {
-    url = new URL(value ?? "");
+    url = new URL(value);
   } catch {
     throw protocol("Invalid temporary object URL");
   }
@@ -208,53 +211,72 @@ async function dataPath(
         )
       : undefined;
   if (method === "GET") outgoing.end();
+  const expectedStatus = range !== undefined ? 206 : 200;
+  const byteLimit = range !== undefined ? range.length : expected.size;
   try {
-    const response = await incoming;
-    if (response.statusCode !== (range ? 206 : 200)) {
+    const response: IncomingMessage = await incoming;
+    const statusCode = response.statusCode;
+    if (statusCode === undefined) {
       response.destroy();
-      throw new JuJailError("http", "Temporary storage rejected the transfer", {
-        ...(response.statusCode !== undefined && {
-          status: response.statusCode,
-        }),
-      });
+      throw new JuJailError(
+        "protocol",
+        "Temporary storage omitted HTTP status",
+      );
+    }
+    if (statusCode !== expectedStatus) {
+      response.destroy();
+      throw new JuJailError(
+        "transport",
+        "Temporary storage rejected the transfer",
+        { status: statusCode },
+      );
     }
     if (method === "PUT") {
       response.destroy();
       const failure = await sent;
       if (failure !== undefined) {
         signal.throwIfAborted();
-        throw new JuJailError("transport", "Temporary storage transfer failed");
+        throw new JuJailError(
+          "transport",
+          "Temporary storage transfer failed",
+          {
+            cause: failure,
+          },
+        );
       }
       return;
     }
-    if (
-      range &&
-      response.headers["content-range"] !==
-        `bytes ${range.offset}-${last}/${expected.size}`
-    ) {
-      throw protocol("Temporary storage returned the wrong byte range");
+    if (range !== undefined) {
+      const contentRange = response.headers["content-range"];
+      if (contentRange !== `bytes ${range.offset}-${last}/${expected.size}`) {
+        throw protocol("Temporary storage returned the wrong byte range");
+      }
     }
-    const measured = meter(range?.length ?? expected.size);
+    const measured = meter(byteLimit);
     await pipeline(
       response,
       measured.stream,
       createWriteStream(
         file,
-        range ? { flags: "r+", start: range.offset } : { mode: 0o600 },
+        range !== undefined
+          ? { flags: "r+", start: range.offset }
+          : { mode: 0o600 },
       ),
       { signal },
     );
     const actual = measured.result();
-    if (
-      actual.size !== (range?.length ?? expected.size) ||
-      (!range && actual.sha256 !== expected.sha256)
-    ) {
+    if (actual.size !== byteLimit) {
+      throw protocol("Temporary object failed size or SHA-256 verification");
+    }
+    if (range === undefined && actual.sha256 !== expected.sha256) {
       throw protocol("Temporary object failed size or SHA-256 verification");
     }
   } catch (cause) {
     if (cause instanceof JuJailError) throw cause;
     signal.throwIfAborted();
-    throw new JuJailError("transport", "Temporary storage transfer failed");
+    throw new JuJailError("transport", "Temporary storage transfer failed", {
+      cause,
+    });
   } finally {
     outgoing.destroy();
     await sent;

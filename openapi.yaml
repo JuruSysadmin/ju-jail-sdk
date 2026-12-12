@@ -1,7 +1,7 @@
 openapi: 3.0.4
 info:
   title: Ju-Jail Sandbox API
-  version: 2.1.0
+  version: 2.2.0
   description: Sandbox API protected by Cloudflare Access Service Auth. Keep the origin listener on loopback and validate the signed Access assertion in the Go frontend.
 servers:
   - url: http://127.0.0.1:8080
@@ -104,6 +104,32 @@ paths:
                 type: integer
         '204':
           description: Sandbox released. Capacity is available again.
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/sandboxes/{id}/pty:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+      - $ref: '#/components/parameters/PtyCols'
+      - $ref: '#/components/parameters/PtyRows'
+    get:
+      operationId: openSandboxPty
+      description: >
+        WebSocket upgrade for an interactive guest PTY. Requires sandbox:exec
+        and ownership. Binary frames carry PTY bytes. Text frames carry control
+        messages (resize from client, exit from server). One guest operation at
+        a time; session ends at 30 minutes or sandbox TTL, whichever is earlier.
+        Geometry is 1–512 for cols and rows.
+      responses:
+        '101':
+          description: Switching Protocols to the PTY WebSocket
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
   /v1/sandboxes/{id}/exec:
@@ -316,6 +342,26 @@ components:
         type: string
         minLength: 1
         maxLength: 1024
+    PtyCols:
+      in: query
+      name: cols
+      required: false
+      description: Initial PTY columns. Defaults to 80. Allowed range 1–512.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 512
+        default: 80
+    PtyRows:
+      in: query
+      name: rows
+      required: false
+      description: Initial PTY rows. Defaults to 24. Allowed range 1–512.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 512
+        default: 24
   responses:
     NotFound:
       description: Sandbox is missing or belongs to a different principal.
@@ -477,3 +523,32 @@ components:
           type: string
         request_id:
           type: string
+    PtyResizeMessage:
+      type: object
+      additionalProperties: false
+      required: [type, cols, rows]
+      description: Client → server text WebSocket frame to change terminal geometry.
+      properties:
+        type:
+          type: string
+          enum: [resize]
+        cols:
+          type: integer
+          minimum: 1
+          maximum: 512
+        rows:
+          type: integer
+          minimum: 1
+          maximum: 512
+    PtyExitMessage:
+      type: object
+      additionalProperties: false
+      required: [type, exit_code]
+      description: Server → client text WebSocket frame when the guest shell exits.
+      properties:
+        type:
+          type: string
+          enum: [exit]
+        exit_code:
+          type: integer
+

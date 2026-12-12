@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { ErrorKind } from "./errors.js";
 import { isRecord, JuJailError, parseJSON, retryAfter } from "./errors.js";
 import type { operations, paths } from "./generated/openapi.js";
+import type { PtyCreateOptions, PtyHandle } from "./pty.js";
+import { openPty, UpstreamPtyError } from "./pty.js";
 import { atomicDownload, stagedDownload, stagedUpload } from "./transfers.js";
 import type { ClientOptions, RequestOptions } from "./transport.js";
 import {
@@ -21,10 +23,12 @@ export type {
   DownloadDestination,
   ErrorKind,
   FileContents,
+  PtyCreateOptions,
+  PtyHandle,
   RequestOptions,
   UploadSource,
 };
-export { JuJailError };
+export { JuJailError, UpstreamPtyError };
 
 type WireCreate =
   operations["createSandbox"]["requestBody"]["content"]["application/json"];
@@ -143,9 +147,13 @@ export class Sandbox {
     options: CreateOptions & ClientOptions,
   ): Promise<Sandbox> {
     const transport = new Transport(options);
-    const key = options.idempotencyKey ?? randomUUID();
+    const key =
+      options.idempotencyKey !== undefined
+        ? options.idempotencyKey
+        : randomUUID();
+    const profile = options.profile !== undefined ? options.profile : "offline";
     const body: WireCreate = {
-      profile: options.profile ?? "offline",
+      profile,
       ...(options.ttlSeconds !== undefined && {
         ttl_seconds: options.ttlSeconds,
       }),
@@ -308,6 +316,10 @@ export class Sandbox {
         ? atomicDownload(destination, signal, download)
         : download(destination);
     });
+  }
+
+  get pty(): { create: (options: PtyCreateOptions) => Promise<PtyHandle> } {
+    return { create: (options) => openPty(this.#transport, this.id, options) };
   }
 
   async stop(options: RequestOptions = {}): Promise<void> {

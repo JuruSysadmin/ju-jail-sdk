@@ -53,7 +53,11 @@ export class Transport {
     }
     this.#cloudflareAccess = access;
     this.#timeoutMs = opts.timeoutMs;
-    this.#fetch = opts.fetch ?? globalThis.fetch;
+    if (opts.fetch !== undefined) {
+      this.#fetch = opts.fetch;
+    } else {
+      this.#fetch = globalThis.fetch;
+    }
   }
 
   async run<T>(

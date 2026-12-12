@@ -41,7 +41,9 @@ test("remote SDK separates data credentials, verifies 30 MiB, cancels in flight 
       res.writeHead(200).end();
       return;
     }
-    const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? "");
+    const rangeHeader = req.headers.range;
+    assert(typeof rangeHeader === "string");
+    const range = /^bytes=(\d+)-(\d+)$/.exec(rangeHeader);
     assert(range);
     const offset = Number(range[1]);
     const end = Number(range[2]);
