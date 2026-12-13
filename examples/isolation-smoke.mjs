@@ -78,9 +78,17 @@ async function checkSandboxOwnership(sandbox) {
   }
 }
 
-const owned = await Sandbox.create({ ...first, ttlSeconds: 120 });
+const owned = await Sandbox.create({
+  ...first,
+  templateId: "base",
+  ttlSeconds: 120,
+});
 try {
-  const other = await Sandbox.create({ ...second, ttlSeconds: 120 });
+  const other = await Sandbox.create({
+    ...second,
+    templateId: "base",
+    ttlSeconds: 120,
+  });
   try {
     await assert.rejects(
       Sandbox.get(owned.id, second),

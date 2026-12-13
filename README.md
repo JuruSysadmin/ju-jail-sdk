@@ -39,6 +39,7 @@ const sandbox = await Sandbox.create({
     clientId: process.env.CF_ACCESS_CLIENT_ID!,
     clientSecret: process.env.CF_ACCESS_CLIENT_SECRET!,
   },
+  templateId: "base",
   ttlSeconds: 60,
   timeoutMs: 135_000,
 });
@@ -77,25 +78,6 @@ Cloudflare Access, não segue redirects e exige credenciais Access
 completas quando configuradas. Um `fetch` injetado pode substituir o
 transporte das requisições de JSON e arquivos pequenos em testes.
 [Configuração de proxy do Node.js](https://nodejs.org/docs/latest-v24.x/api/http.html#built-in-proxy-support)
-
-## PTY
-
-```ts
-const pty = await sandbox.pty.create({
-  cols: 80,
-  rows: 24,
-  onData: (data) => process.stdout.write(data),
-  onExit: (code) => console.log("exit", code),
-});
-pty.send("uname -a\n");
-pty.resize(120, 40);
-await pty.close();
-```
-
-`sandbox.pty.create` abre `GET /v1/sandboxes/{id}/pty` via WebSocket
-(`wss`), com Service Token Access. Bytes do guest chegam em `onData`;
-`send` e `resize` vão para o guest; `exit` JSON define `exitCode` e
-chama `onExit`.
 
 ## Streaming e cancelamento
 
@@ -139,9 +121,7 @@ fornecidos pelo stream do consumidor.
 
 `JuJailError.kind` distingue `capacity`, `not_found`, `timeout`,
 `cancelled`, `limit`, `indeterminate`, `transport`,
-`cleanup_pending`, `protocol` e `http`. Falhas de PTY/WebSocket
-usam `UpstreamPtyError` (`kind: "transport"`), sem status HTTP
-genérico. Use `code`, `status`, `requestId` e `retryAfterSeconds`
+`cleanup_pending`, `protocol` e `http`. Use `code`, `status`, `requestId` e `retryAfterSeconds`
 para correlacionar a resposta quando a API fornecer esses campos. `outcomeUnknown` indica que a
 mutação pode ter ocorrido. Se a criação precisar ser retomada pelo
 consumidor, reutilize o mesmo `idempotencyKey` e os mesmos parâmetros
@@ -179,6 +159,7 @@ export async function POST() {
       clientId: process.env.CF_ACCESS_CLIENT_ID!,
       clientSecret: process.env.CF_ACCESS_CLIENT_SECRET!,
     },
+    templateId: "base",
     timeoutMs: 135_000,
     ttlSeconds: 60,
   });

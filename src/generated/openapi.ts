@@ -70,30 +70,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sandboxes/{id}/pty": {
-        parameters: {
-            query?: {
-                /** @description Initial PTY columns. Defaults to 80. Allowed range 1–512. */
-                cols?: components["parameters"]["PtyCols"];
-                /** @description Initial PTY rows. Defaults to 24. Allowed range 1–512. */
-                rows?: components["parameters"]["PtyRows"];
-            };
-            header?: never;
-            path: {
-                id: components["parameters"]["ID"];
-            };
-            cookie?: never;
-        };
-        /** @description WebSocket upgrade for an interactive guest PTY. Requires sandbox:exec and ownership. Binary frames carry PTY bytes. Text frames carry control messages (resize from client, exit from server). One guest operation at a time; session ends at 30 minutes or sandbox TTL, whichever is earlier. Geometry is 1–512 for cols and rows. */
-        get: operations["openSandboxPty"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/sandboxes/{id}/exec": {
         parameters: {
             query?: never;
@@ -221,10 +197,14 @@ export interface components {
             expires_at: string;
         };
         CreateSandbox: {
-            /** @enum {string} */
-            profile: "offline";
+            /** @description Operator-approved template id installed on the Runtime host. */
+            template_id: string;
             /** @description Zero uses the operator default. The configured maximum also applies. */
             ttl_seconds?: number;
+            /** @description Defaults to the template vcpu_count. Must be within 1..max_vcpu_count. */
+            vcpu_count?: number;
+            /** @description Defaults to the template memory_mib. Must be within memory_mib..max_memory_mib. */
+            memory_mib?: number;
         };
         Sandbox: {
             id: string;
@@ -266,19 +246,6 @@ export interface components {
             status: number;
             code: string;
             request_id: string;
-        };
-        /** @description Client → server text WebSocket frame to change terminal geometry. */
-        PtyResizeMessage: {
-            /** @enum {string} */
-            type: "resize";
-            cols: number;
-            rows: number;
-        };
-        /** @description Server → client text WebSocket frame when the guest shell exits. */
-        PtyExitMessage: {
-            /** @enum {string} */
-            type: "exit";
-            exit_code: number;
         };
     };
     responses: {
@@ -327,10 +294,6 @@ export interface components {
         ID: string;
         /** @description Workspace-relative path. Parent directories must exist for writes. */
         FilePath: string;
-        /** @description Initial PTY columns. Defaults to 80. Allowed range 1–512. */
-        PtyCols: number;
-        /** @description Initial PTY rows. Defaults to 24. Allowed range 1–512. */
-        PtyRows: number;
     };
     requestBodies: never;
     headers: never;
@@ -462,36 +425,6 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    openSandboxPty: {
-        parameters: {
-            query?: {
-                /** @description Initial PTY columns. Defaults to 80. Allowed range 1–512. */
-                cols?: components["parameters"]["PtyCols"];
-                /** @description Initial PTY rows. Defaults to 24. Allowed range 1–512. */
-                rows?: components["parameters"]["PtyRows"];
-            };
-            header?: never;
-            path: {
-                id: components["parameters"]["ID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Switching Protocols to the PTY WebSocket */
-            101: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

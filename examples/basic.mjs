@@ -8,6 +8,7 @@ if (!baseUrl) {
 const options = {
   baseUrl,
   timeoutMs: 135_000,
+  templateId: "base",
   ttlSeconds: 60,
 };
 if (process.env.CF_ACCESS_CLIENT_ID && process.env.CF_ACCESS_CLIENT_SECRET) {

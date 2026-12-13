@@ -2,8 +2,6 @@ import { randomUUID } from "node:crypto";
 import type { ErrorKind } from "./errors.js";
 import { isRecord, JuJailError, parseJSON, retryAfter } from "./errors.js";
 import type { operations, paths } from "./generated/openapi.js";
-import type { PtyCreateOptions, PtyHandle } from "./pty.js";
-import { openPty, UpstreamPtyError } from "./pty.js";
 import { atomicDownload, stagedDownload, stagedUpload } from "./transfers.js";
 import type { ClientOptions, RequestOptions } from "./transport.js";
 import {
@@ -23,12 +21,10 @@ export type {
   DownloadDestination,
   ErrorKind,
   FileContents,
-  PtyCreateOptions,
-  PtyHandle,
   RequestOptions,
   UploadSource,
 };
-export { JuJailError, UpstreamPtyError };
+export { JuJailError };
 
 type WireCreate =
   operations["createSandbox"]["requestBody"]["content"]["application/json"];
@@ -49,8 +45,10 @@ const octetStream = "application/octet-stream";
 export type SandboxState = WireSandbox["state"];
 
 export interface CreateOptions extends RequestOptions {
-  readonly profile?: WireCreate["profile"];
+  readonly templateId: WireCreate["template_id"];
   readonly ttlSeconds?: number;
+  readonly vcpuCount?: NonNullable<WireCreate["vcpu_count"]>;
+  readonly memoryMiB?: NonNullable<WireCreate["memory_mib"]>;
   readonly idempotencyKey?: string;
 }
 
@@ -151,11 +149,16 @@ export class Sandbox {
       options.idempotencyKey !== undefined
         ? options.idempotencyKey
         : randomUUID();
-    const profile = options.profile !== undefined ? options.profile : "offline";
     const body: WireCreate = {
-      profile,
+      template_id: options.templateId,
       ...(options.ttlSeconds !== undefined && {
         ttl_seconds: options.ttlSeconds,
+      }),
+      ...(options.vcpuCount !== undefined && {
+        vcpu_count: options.vcpuCount,
+      }),
+      ...(options.memoryMiB !== undefined && {
+        memory_mib: options.memoryMiB,
       }),
     };
     try {
@@ -316,10 +319,6 @@ export class Sandbox {
         ? atomicDownload(destination, signal, download)
         : download(destination);
     });
-  }
-
-  get pty(): { create: (options: PtyCreateOptions) => Promise<PtyHandle> } {
-    return { create: (options) => openPty(this.#transport, this.id, options) };
   }
 
   async stop(options: RequestOptions = {}): Promise<void> {

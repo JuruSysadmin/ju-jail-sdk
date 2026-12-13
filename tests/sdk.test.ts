@@ -43,6 +43,7 @@ test("creates with an explicit or generated key, queries and never replays a mut
     return json(snapshot, req.method === "POST" ? 201 : 200);
   };
   const created = await Sandbox.create({
+    templateId: "base",
     fetch: fake,
     baseUrl: "https://sandbox-api.example",
     cloudflareAccess: { clientId: "client-id", clientSecret: "client-secret" },
@@ -51,13 +52,13 @@ test("creates with an explicit or generated key, queries and never replays a mut
     timeoutMs: local.timeoutMs,
   });
   const inspected = await Sandbox.get(id, { ...local, fetch: fake });
-  await Sandbox.create({ ...local, fetch: fake });
+  await Sandbox.create({ ...local, templateId: "base", fetch: fake });
   assert.equal(created.id, id);
   assert.equal(created.expiresAt, snapshot.expires_at);
   assert.equal(inspected.state, "ready");
   const [post, get, automatic] = seen;
   assert(post && get && automatic);
-  assert.deepEqual(await post.json(), { profile: "offline", ttl_seconds: 40 });
+  assert.deepEqual(await post.json(), { template_id: "base", ttl_seconds: 40 });
   assert.equal(post.headers.get("Idempotency-Key"), "same-request");
   assert.equal(post.headers.get("CF-Access-Client-Id"), "client-id");
   assert.equal(post.headers.get("CF-Access-Client-Secret"), "client-secret");
@@ -156,10 +157,12 @@ test("preserves problem codes, correlation and indeterminate creation key", asyn
     ["guest_transport", 502, "transport"],
     ["file_integrity", 409, "protocol"],
     ["idempotency_conflict", 409, "http"],
+    ["invalid_request", 400, "http"],
   ] as const;
   for (const [code, status, kind] of cases) {
     await assert.rejects(
       Sandbox.create({
+        templateId: "base",
         ...local,
         fetch: async () => problem(code, status),
         idempotencyKey: "stable-key",
@@ -177,6 +180,7 @@ test("preserves problem codes, correlation and indeterminate creation key", asyn
   let calls = 0;
   await assert.rejects(
     Sandbox.create({
+      templateId: "base",
       ...local,
       fetch: async () => {
         calls++;
@@ -215,6 +219,7 @@ test("rejects invalid statuses, bodies and non-HTTPS destinations", async () => 
   );
   await assert.rejects(
     Sandbox.create({
+      templateId: "base",
       ...local,
       fetch: async () => json(snapshot, 202),
     }),
@@ -253,6 +258,7 @@ test("pre-aborted mutation sends nothing and is not indeterminate", async () => 
   let sent = 0;
   await assert.rejects(
     Sandbox.create({
+      templateId: "base",
       ...local,
       signal: stop.signal,
       fetch: async () => {
@@ -271,6 +277,7 @@ test("pre-aborted mutation sends nothing and is not indeterminate", async () => 
 test("requires complete Access credentials and refuses HTTP baseUrl", async () => {
   await assert.rejects(
     Sandbox.create({
+      templateId: "base",
       baseUrl: "http://api.example",
       timeoutMs: local.timeoutMs,
       cloudflareAccess: { clientId: "client-id", clientSecret: "secret" },
@@ -279,6 +286,7 @@ test("requires complete Access credentials and refuses HTTP baseUrl", async () =
   );
   await assert.rejects(
     Sandbox.create({
+      templateId: "base",
       baseUrl: "https://api.example",
       timeoutMs: local.timeoutMs,
       cloudflareAccess: { clientId: "client-id", clientSecret: "" },
@@ -292,6 +300,7 @@ test("does not follow redirects for requests carrying Access credentials", async
   let redirectMode: string | undefined;
   await assert.rejects(
     Sandbox.create({
+      templateId: "base",
       baseUrl: "https://sandbox-api.example",
       timeoutMs: local.timeoutMs,
       cloudflareAccess: { clientId: "client-id", clientSecret: "secret" },

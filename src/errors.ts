@@ -30,7 +30,8 @@ export type ProblemCode =
   | "outcome_unknown"
   | "guest_transport"
   | "file_integrity"
-  | "idempotency_conflict";
+  | "idempotency_conflict"
+  | "invalid_request";
 
 /** RFC 9457 members plus Ju-Jail extensions required by the API. */
 export interface ProblemDetails {
@@ -57,6 +58,7 @@ const kindByCode: Record<ProblemCode, ErrorKind> = {
   guest_transport: "transport",
   file_integrity: "protocol",
   idempotency_conflict: "http",
+  invalid_request: "http",
 };
 
 const messageByCode: Record<ProblemCode, string> = {
@@ -78,6 +80,8 @@ const messageByCode: Record<ProblemCode, string> = {
     "Ju-Jail refused the request: file integrity verification failed.",
   idempotency_conflict:
     "Ju-Jail refused the request: idempotency key conflict.",
+  invalid_request:
+    "Ju-Jail refused the request: template, TTL or resources are invalid.",
 };
 
 export interface ErrorDetails {

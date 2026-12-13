@@ -18,6 +18,7 @@ assert.ok(
 );
 const options = {
   baseUrl,
+  templateId: "base",
   ttlSeconds: 240,
   timeoutMs: 135_000,
   cloudflareAccess: {
